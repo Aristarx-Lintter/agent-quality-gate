@@ -1,0 +1,26 @@
+[package]
+name = "quality-guard"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+publish = false
+description = "Fail-closed cross-agent code quality and anti-tamper guard"
+
+[profile.dev]
+panic = "unwind"
+
+[profile.release]
+panic = "unwind"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+unwrap_used = "forbid"
+expect_used = "forbid"
+panic = "forbid"
+todo = "forbid"
+unimplemented = "forbid"
+dbg_macro = "forbid"
+cognitive_complexity = "warn"
+pedantic = { level = "warn", priority = -1 }

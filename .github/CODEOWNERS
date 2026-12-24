@@ -1,0 +1,12 @@
+/.github/ @StellaLupus
+/.github/CODEOWNERS @StellaLupus
+/Cargo.toml @StellaLupus
+/Cargo.lock @StellaLupus
+/clippy.toml @StellaLupus
+/deny.toml @StellaLupus
+/scripts/check*.sh @StellaLupus
+/Makefile @StellaLupus
+/REVIEW.md @StellaLupus
+/AGENTS.md @StellaLupus
+/.llm-loop.toml @StellaLupus
+/openspec/specs/ @StellaLupus

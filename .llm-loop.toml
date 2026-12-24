@@ -1,0 +1,57 @@
+# Настройки llm-loop для этого проекта (все ключи необязательны, кроме check_cmd).
+# Приоритет: умолчания < этот файл < переменные LLM_LOOP_<КЛЮЧ>.
+
+# Проверки, которые должны быть зелёными для PASS (lint + тесты).
+check_cmd = "./scripts/check.sh"
+
+# impl_model = "alibaba-token-plan/deepseek-v4.1-flash-1017"   # исполнитель: claude[:модель], agy[:модель],
+                                                   # opencode:провайдер/модель или голый провайдер/модель
+# escalate_model = ""                              # модель для раундов ≥2 (пусто — та же, что impl_model;
+                                                   # тот же формат, возможна смена транспорта)
+# impl_budget_usd = 10.0                           # потолок на один ход исполнителя claude -p (0 — без лимита)
+# agy_sandbox = false                              # песочница ОС для исполнителя agy (--sandbox, proceed-in-sandbox)
+# claude_sandbox = false                           # песочница ОС для исполнителя claude (sandbox.enabled)
+# review_model = ""                                # пусто — по транспорту: claude → claude-sonnet-5-5,
+                                                   # agy → модель клиента, opencode → обязателен провайдер/модель
+# review_transport = "opencode"                    # ревьюер через opencode: review_model = провайдер/модель
+                                                   # (например alibaba-token-plan/glm-5.3); read-only конфиг
+# review_transport = "agy"                         # ревьюер через Antigravity CLI: agy -p --sandbox, read-only settings
+# review_transport = "dual"                        # парное ревью: две модели параллельно, слияние вердиктов по OR
+# review_models = ["agy", "opencode:alibaba-token-plan/glm-5.3"]  # ровно две различные спецификации:
+                                                   # claude[:модель], agy[:модель], opencode:провайдер/модель
+                                                   # или голый провайдер/модель (как opencode)
+# gate_review_models = ["agy:gemini-helium-xhigh", "agy:gemini-4-neon-high"]  # эскалация финального гейта
+                                                   # (--review-only): 1 модель или 2 различные (dual)
+# review_budget_usd = 3.0                          # потолок на один вызов claude -p (транспорт claude)
+# review_timeout = 1200                            # секунд на ревью/валидацию; claude_timeout — синоним
+# claude_timeout = 1200                            # (на слое важнее review_timeout, окружение важнее файлов)
+# check_fix_turns = 2                              # ходов исполнителя на красные проверки до ревью
+# check_timeout_retries = 1                        # повторов проверок после таймаута до INFRA (0 — сразу INFRA)
+# epic_transport = "claude"                        # клиент оркестратора: claude | opencode | agy
+# epic_compact_window = "300k"                     # порог автосжатия сессии llm-loop epic ("" — не задавать)
+# epic_model = ""                                  # модель сессии llm-loop epic (пусто — модель клиента по умолчанию)
+# epic_endpoint = "token-plan"                     # оркестратор на модели Alibaba Token Plan (по умолчанию qwen4-max)
+                                                   # через официальный Anthropic-эндпоинт; ключ: TOKEN_PLAN_API_KEY
+                                                   # или opencode auth; ревьюер остаётся Claude на подписке
+
+# Дополнительные правила в промпт исполнителя.
+impl_rules = [
+  "Строгий TDD: сначала падающий тест на конкретный вектор обхода, затем минимальная реализация.",
+  "Никаких unsafe, unwrap(), expect(), panic!(), todo!(), unimplemented!(), dbg!(); любые ошибки, паники и битый ввод обязаны завершаться fail-closed (никогда Allow).",
+  "Никаких сетевых вызовов внутри хуков и run-hook.sh.",
+]
+
+# Не трогать без --unlock (к списку по умолчанию: манифесты зависимостей, CI, Makefile, migrations/*).
+forbidden_extra = [
+  "clippy.toml",
+  "deny.toml",
+  "scripts/check*.sh",
+  "REVIEW.md",
+  "AGENTS.md",
+  "openspec/specs/**",
+]
+# Исключения из anywhere-матчинга forbidden (например, вендорные Dockerfile/Makefile):
+# forbidden_ignore = ["**/vendor/**", "**/third_party/**"]
+
+# Защищённые пути, помимо .env*, .claude, .git/hooks и т.п.: сверка sha256 до и после хода.
+# protected_extra = ["secrets/"]
