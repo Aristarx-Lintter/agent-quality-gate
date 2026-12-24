@@ -1,32 +1,92 @@
 schema: spec-driven
+skillsScope: project
 
-# Project context (optional)
-# Add only constraints that should guide OpenSpec artifacts and workflows.
-# Include constraints an agent cannot infer by reading the code.
-# Keep general project documentation and discoverable codebase facts out.
-# Example:
-#   context: |
-#     Designs and tasks must cover Windows, macOS, and Linux
-#     Write all artifacts in Spanish
+context: |
+  Language: Russian
+  All OpenSpec artifacts (proposal, specs, design, tasks) must be written in Russian.
+  Keep OpenSpec structural headings (## Purpose, ## ADDED/MODIFIED/REMOVED/RENAMED Requirements, ### Requirement:, #### Scenario:, WHEN/THEN), RFC 2119 keywords (SHALL/MUST), and code/CLI/config identifiers in English.
 
-# Per-artifact rules (optional)
-# Add custom rules for specific artifacts.
-# Example:
-#   rules:
-#     proposal:
-#       - Keep proposals under 500 words
-#       - Always state what is out of scope
-#     tasks:
-#       - Break tasks into chunks of max 2 hours
+  Repository architecture and roadmap reference: design.md.
+  - Product: quality-guard — single static offline Rust binary (edition 2024, MSRV 1.85, pure Rust without C/FFI in v0.1) enforcing a 5-layer defense-in-depth quality and anti-tamper gate across AI agents and CI.
+  - Target clients: Antigravity (agy), Claude Code (claude), OpenCode (opencode), llm-loop in v0.1; Cursor and Codex CLI in v0.3.
+  - Target forges: GitHub, Forgejo, GitVerse.
+  - Hard Invariants (Layer 1, embedded via include_str!) can never be disabled or relaxed by .quality-gate.json; onboarding is Strict by Default.
+  - Fail-closed Rust invariants: forbid unsafe, unwrap(), expect(), panic!(), todo!(), unimplemented!(), dbg!(). Any error, panic, malformed input, missing binary, version mismatch, or unsupported client capability must never degrade to Allow.
+  - Zero-network hooks: all hook invocations and .quality-gate/run-hook.sh must remain strictly deterministic and offline.
+  - Single verification command: ./scripts/check.sh (cargo fmt --check, cargo clippy --locked --all-targets -- -D warnings, cargo test --locked). Never weaken [lints] in Cargo.toml, scripts/check.sh, tests, or REVIEW.md.
+  - Implementation workflow: changes are planned in openspec/ and executed via llm-loop-epic in batches of 2-4 checkboxes; openspec/specs/** is protected in .llm-loop.toml and .github/CODEOWNERS.
 
-# Per-operation guidance (optional)
-# Add advisory guidance for how apply and archive work should be conducted.
-# This is separate from artifact rules above.
-# Example:
-#   operations:
-#     apply:
-#       guidance:
-#         - Keep test summaries concise
-#     archive:
-#       guidance:
-#         - Summarize the archive outcome before finishing
+rules:
+  proposal:
+    - "Явно указывай границы scope и Out of Scope со ссылкой на этап roadmap из design.md (v0.1, v0.2, v0.3)."
+    - "Перечисляй затронутые клиенты (agy, claude, opencode, llm-loop), форджи (GitHub, Forgejo, GitVerse) и пересекаемые trust boundaries."
+    - "Отдельно отмечай правки защищённых путей (Cargo.toml, Cargo.lock, clippy.toml, deny.toml, Makefile, scripts/check*.sh, .github/**, .agents/**, .claude/**, REVIEW.md, AGENTS.md, openspec/config.yaml, openspec/config.yml, openspec/schemas/**, openspec/specs/**, openspec/changes/archive/** и др. из .llm-loop.toml), которым требуется --unlock в llm-loop или ревью CODEOWNERS."
+  specs:
+    - "Для новых capabilities обязательно добавляй раздел ## Purpose (не короче 50 символов); для существующих capabilities не добавляй ## Purpose и копируй полный блок требования в ## MODIFIED Requirements."
+    - "Формулируй одно наблюдаемое поведение на один блок ### Requirement: и держи описание требования (до первого #### Scenario:) не длиннее 500 символов."
+    - "Для каждого требования безопасности или политики добавляй адверсарные и fail-closed сценарии (битый ввод, паника/ошибка, деградация возможностей клиента, векторы обхода)."
+    - "Фиксируй внешние наблюдаемые контракты (exit-коды, stdout/stderr, JSON-протокол, оффлайн-гарантии), а не внутренние имена функций, структур или крейтов."
+  design:
+    - "Описывай fail-closed обработку ошибок, перехват паник и деградацию Decision (Allow/Ask/ForceAsk/Deny) по возможностям каждого затронутого клиента."
+    - "Подтверждай оффлайн-выполнение хуков и для каждой новой зависимости проверяй совместимость с Rust edition 2024, MSRV 1.85, pure Rust (v0.1) и статической musl-сборкой."
+    - "В разделе Risks / Trade-offs перечисляй конкретные векторы обхода и способы их закрытия в формате [Risk] -> Mitigation."
+  tasks:
+    - "Строгий TDD: начинай реализацию поведения или защиты с падающего теста на конкретный вектор обхода/контракт, затем минимальная реализация."
+    - "Нарезай чекбоксы так, чтобы их было удобно отдавать в llm-loop-epic пакетами по 2-4 связанных пункта (ожидаемый diff пакета до ~40-60 КБ)."
+    - "Каждый чекбокс обязан содержать конкретный критерий проверки (команду cargo test --locked --test <name>, ./scripts/check.sh или make openspec-validate)."
+    - "Помечай тегом [unlock] задачи, меняющие защищённые файлы (Cargo.toml, Cargo.lock, clippy.toml, deny.toml, Makefile, scripts/check*.sh, .github/**, .agents/**, .claude/**, REVIEW.md, AGENTS.md, openspec/config.yaml, openspec/config.yml, openspec/schemas/**, openspec/specs/**, openspec/changes/archive/** и др. из .llm-loop.toml), и тегом [human] шаги, требующие решения или действия человека."
+
+operations:
+  apply:
+    guidance:
+      - "Соблюдай строгий TDD и fail-closed инварианты Rust: никаких unsafe, unwrap(), expect(), panic!(), todo!(), unimplemented!(), dbg!()."
+      - "Прогоняй точечные тесты по ходу задач и обязательно выполняй ./scripts/check.sh перед завершением работы."
+      - "Никогда не ослабляй [lints] в Cargo.toml, scripts/check.sh, тесты или REVIEW.md ради прохождения проверок."
+      - "При выполнении через llm-loop-epic отмечай [x] только у полностью реализованных и проверенных пунктов текущего пакета."
+  archive:
+    guidance:
+      - "Перед синхронизацией спецификаций и переносом change в archive прогони make openspec-validate и ./scripts/check.sh."
+      - "После переноса в openspec/changes/archive/ и обновления openspec/specs/ повторно прогони make openspec-validate, чтобы подтвердить строгую валидность слитых спецификаций и архивных задач."
+      - "Убедись, что все отслеживаемые задачи в tasks.md отмечены [x], а итоговые файлы в openspec/specs/ соответствуют коду и тестам."
+
+lifecycle:
+  actions:
+    spec-review:
+      title: "Read-only ревью спеки перед реализацией"
+      description: "Проверить согласованность proposal, specs, design и tasks через скилл spec-review и openspec validate --type change --strict до написания кода."
+      instructions: |
+        Выполни read-only ревью артефактов change с помощью скилла `spec-review` и команды `OPENSPEC_TELEMETRY=0 openspec validate <name> --type change --strict --no-interactive`.
+        Если скилл `spec-review` или CLI `openspec` не установлены, остановись и потребуй их установку — не пропускай проверку и не заменяй её неформальным ревью.
+        Проверь fail-closed инварианты, отсутствие противоречий между proposal/specs/design/tasks и покрытие каждого требования тестами и задачами.
+        Не редактируй файлы во время ревью; при наличии находок предложи правки отдельно.
+    verify-quality-gate:
+      title: "Финальная проверка quality gate (./scripts/check.sh)"
+      description: "Подтвердить зелёный прогон fmt, clippy -D warnings, cargo test и make openspec-validate после реализации."
+      instructions: |
+        Запусти `./scripts/check.sh` и `make openspec-validate`.
+        Подтверди, что обе команды завершились с кодом 0 без ослабления правил, линтеров или тестов, и отрази результат в отчёте.
+    strict-archive-validation:
+      title: "Строгая валидация OpenSpec перед архивацией"
+      description: "Проверить корректность дельт, сценариев и зелёный ./scripts/check.sh до обновления openspec/specs/."
+      instructions: |
+        Перед синхронизацией в `openspec/specs/` и перемещением change в `openspec/changes/archive/` запусти `make openspec-validate` и `./scripts/check.sh`.
+        Устрани любые ошибки и предупреждения валидации до завершения архивации.
+    post-archive-validation:
+      title: "Пост-архивная строгая валидация OpenSpec"
+      description: "Подтвердить строгую валидность обновлённых openspec/specs/ и архивных задач после переноса change в archive."
+      instructions: |
+        После синхронизации спецификаций и переноса change в `openspec/changes/archive/` обязательно запусти `make openspec-validate` и `./scripts/check.sh`.
+        Подтверди, что итоговые `openspec/specs/` проходят `--strict`, а архивированный change проходит `--archived` с кодом 0.
+  triggers:
+    - on: change.apply.before
+      action: spec-review
+      mode: auto
+    - on: change.apply.completed
+      action: verify-quality-gate
+      mode: auto
+    - on: change.archive.before
+      action: strict-archive-validation
+      mode: auto
+    - on: change.archive.completed
+      action: post-archive-validation
+      mode: auto

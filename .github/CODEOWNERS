@@ -9,4 +9,10 @@
 /REVIEW.md @StellaLupus
 /AGENTS.md @StellaLupus
 /.llm-loop.toml @StellaLupus
+/.agents/ @StellaLupus
+/.claude/ @StellaLupus
+/openspec/config.yaml @StellaLupus
+/openspec/config.yml @StellaLupus
+/openspec/schemas/ @StellaLupus
 /openspec/specs/ @StellaLupus
+/openspec/changes/archive/ @StellaLupus

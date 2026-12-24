@@ -48,10 +48,16 @@ forbidden_extra = [
   "scripts/check*.sh",
   "REVIEW.md",
   "AGENTS.md",
+  ".agents/**",
+  ".claude/**",
+  "openspec/config.yaml",
+  "openspec/config.yml",
+  "openspec/schemas/**",
   "openspec/specs/**",
+  "openspec/changes/archive/**",
 ]
 # Исключения из anywhere-матчинга forbidden (например, вендорные Dockerfile/Makefile):
 # forbidden_ignore = ["**/vendor/**", "**/third_party/**"]
 
 # Защищённые пути, помимо .env*, .claude, .git/hooks и т.п.: сверка sha256 до и после хода.
-# protected_extra = ["secrets/"]
+protected_extra = [".agents/"]
