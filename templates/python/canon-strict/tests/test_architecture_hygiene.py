@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import ast
-import importlib.util
+import importlib
 import sys
 from pathlib import Path
 from types import ModuleType
@@ -12,19 +12,17 @@ REPO = Path(__file__).resolve().parents[1]
 
 
 def load_checker() -> ModuleType:
-    path = REPO / "scripts" / "check_structure.py"
-    spec = importlib.util.spec_from_file_location("check_structure", path)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
+    scripts_dir = str(REPO / "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    return importlib.import_module("check_structure")
 
 
 def test_structure_rules_clean() -> None:
     checker = load_checker()
     limits = checker.load_limits(REPO / "setup.cfg")
     assert checker.check_tree(REPO / "src", limits) == []
+    assert checker.check_tree(REPO / "scripts", limits) == []
 
 
 def test_src_has_no_print() -> None:

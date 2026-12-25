@@ -33,7 +33,7 @@ agent-quality-gate/
 │   │                                 openspec/specs/**, [tool.vulture], секреты .gitignore
 │   └── + add-canon-and-ui-packs/     OpenCode-плагин, Python canon-strict, UI ui-design (v0.3)
 ├── + templates/
-│   ├── + python/canon-strict/        setup.cfg, scripts/check_structure.py,
+│   ├── + python/canon-strict/        setup.cfg, scripts/{check_structure.py,structure/},
 │   │                                 tests/test_architecture_hygiene.py, justfile, pre-commit
 │   └── + ui-design/                  stylelint.config.json, ast-grep-rules.yml, REVIEW-ui.md
 └── · src/ · tests/ · Makefile · Cargo.toml · .github/   не тронуто
