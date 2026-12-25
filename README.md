@@ -4,6 +4,17 @@
 
 [Архитектура (`design.md`)](design.md) · [5 контуров защиты](design.md#5-пять-контуров-защиты-от-обходов-defense-in-depth) · [Профили `canon-strict` и `ui-design`](design.md#81-опциональные-профили-качества-canon-strict-и-ui-design) · [Roadmap](design.md#11-этапы-реализации-roadmap) · [AGENTS.md](AGENTS.md) · [REVIEW.md](REVIEW.md)
 
+## Команды репозитория
+
+Сам репозиторий собирается через [`Makefile`](Makefile) (под `CODEOWNERS`); защита `justfile` / `Justfile` добавлена в правила `quality-guard` для подключаемых проектов.
+
+| Команда | Что делает |
+|---|---|
+| `./scripts/check.sh` *(или `make check`)* | Полный гейт: `cargo fmt --check`, `clippy -D warnings`, `cargo test --locked` |
+| `make openspec-validate` | Строгая проверка `openspec/specs`, `openspec/changes`, `archive` и `lifecycle` |
+| `make test` / `make fmt` | Только тесты (`cargo test --locked`) / форматирование |
+| `make install-local` | Сборка release-бинаря и установка в `~/.local/bin/quality-guard` (`0555`) |
+
 ## Версии
 
 ### `v0.1.1` — закрытие пробелов защиты, канон-профили и шаблоны линтеров (эта ветка)
@@ -12,7 +23,7 @@
 
 ```text
 agent-quality-gate/
-├── + README.md                обзор, деревья версий (новые сверху), команды
+├── + README.md                команды, деревья версий (новые сверху), навигация
 ├── ~ design.md                §5 (justfile/check*.py/openspec/.gitignore), §8.1 (профили), §11 (roadmap)
 ├── openspec/changes/
 │   ├── + harden-protected-targets/   justfile, scripts/check*.py, tests/test_architecture*.py,
@@ -40,14 +51,3 @@ agent-quality-gate/
 ├── Cargo.toml · clippy.toml   forbid(unsafe, unwrap, expect, panic!), deny.toml
 └── scripts/ · .github/        check.sh, CI (5 джобов + ci-gate), CODEOWNERS
 ```
-
-## Команды репозитория
-
-Сам репозиторий собирается через [`Makefile`](Makefile) (под `CODEOWNERS`); защита `justfile` / `Justfile` добавлена в правила `quality-guard` для подключаемых проектов.
-
-| Команда | Что делает |
-|---|---|
-| `./scripts/check.sh` *(или `make check`)* | Полный гейт: `cargo fmt --check`, `clippy -D warnings`, `cargo test --locked` |
-| `make openspec-validate` | Строгая проверка `openspec/specs`, `openspec/changes`, `archive` и `lifecycle` |
-| `make test` / `make fmt` | Только тесты (`cargo test --locked`) / форматирование |
-| `make install-local` | Сборка release-бинаря и установка в `~/.local/bin/quality-guard` (`0555`) |
