@@ -11,114 +11,85 @@ from structure.config import Limits
 from structure.rules import FileContext, is_named
 
 
-def is_trivial_assign(stmt: ast.stmt, args: list[str]) -> bool:
-    if not isinstance(stmt, ast.Assign) or len(stmt.targets) != 1:
+def is_trivial_init(fn: ast.FunctionDef) -> bool:
+    args = [a.arg for a in fn.args.args[1:]]
+    if fn.name != "__init__" or not args or len(fn.body) != len(args):
         return False
-    target, value = stmt.targets[0], stmt.value
+    return all(
+        isinstance(s, ast.Assign)
+        and len(s.targets) == 1
+        and isinstance(s.targets[0], ast.Attribute)
+        and is_named(s.targets[0].value, "self")
+        and not s.targets[0].attr.startswith("_")
+        and is_named(s.value, s.targets[0].attr)
+        and s.targets[0].attr in args
+        for s in fn.body
+    )
+
+
+def is_const_prop(fn: ast.FunctionDef) -> bool:
     return (
-        isinstance(target, ast.Attribute)
-        and isinstance(target.value, ast.Name)
-        and target.value.id == "self"
-        and not target.attr.startswith("_")
-        and isinstance(value, ast.Name)
-        and value.id == target.attr
-        and value.id in args
+        len(fn.body) == 1
+        and any(is_named(d, "property") for d in fn.decorator_list)
+        and isinstance(fn.body[0], ast.Return)
+        and isinstance(fn.body[0].value, ast.Constant)
     )
 
 
-def is_trivial_public_init(func: ast.FunctionDef) -> bool:
-    if func.name != "__init__" or not func.body:
-        return False
-    args = [a.arg for a in func.args.args[1:]]
-    return bool(args) and len(func.body) == len(args) and all(
-        is_trivial_assign(stmt, args) for stmt in func.body
-    )
-
-
-def is_constant_property(func: ast.FunctionDef) -> bool:
-    if not any(is_named(dec, "property") for dec in func.decorator_list) or len(func.body) != 1:
-        return False
-    stmt = func.body[0]
-    return isinstance(stmt, ast.Return) and isinstance(stmt.value, ast.Constant)
-
-
-def is_dataclass_class(node: ast.ClassDef) -> bool:
-    return any(
-        is_named(dec.func if isinstance(dec, ast.Call) else dec, "dataclass")
-        for dec in node.decorator_list
-    )
-
-
-def attr_names_of(item: ast.stmt) -> list[str]:
+def attr_count(item: ast.stmt) -> int:
     if isinstance(item, ast.Assign):
-        return [t.id for t in item.targets if isinstance(t, ast.Name)]
-    if not (isinstance(item, ast.AnnAssign) and isinstance(item.target, ast.Name)):
-        return []
-    ann = item.annotation.value if isinstance(item.annotation, ast.Subscript) else item.annotation
-    return [] if is_named(ann, "ClassVar") else [item.target.id]
+        return sum(isinstance(t, ast.Name) for t in item.targets)
+    if isinstance(item, ast.AnnAssign) and isinstance(item.target, ast.Name):
+        ann = item.annotation
+        ann = ann.value if isinstance(ann, ast.Subscript) else ann
+        return 0 if is_named(ann, "ClassVar") else 1
+    return 0
 
 
 def param_pairs(node: ast.ClassDef) -> Counter[tuple[str, str]]:
     pairs: Counter[tuple[str, str]] = Counter()
-    for item in node.body:
-        if isinstance(item, ast.FunctionDef) and item.name != "__init__":
-            names = sorted({a.arg for a in item.args.args[1:] + item.args.kwonlyargs})
+    for fn in node.body:
+        if isinstance(fn, ast.FunctionDef) and fn.name != "__init__":
+            names = sorted({a.arg for a in fn.args.args[1:] + fn.args.kwonlyargs})
             pairs.update(combinations(names, 2))
     return pairs
 
 
-def check_method(
-    path: Path, node: ast.ClassDef, item: ast.FunctionDef, limits: Limits
-) -> list[str]:
+def check_shape(path: Path, node: ast.ClassDef, lim: Limits) -> list[str]:
     issues: list[str] = []
-    if limits.ban_trivial_init and is_trivial_public_init(item):
-        issues.append(f"{path}:{item.lineno}: {node.name}.__init__ — используй @dataclass")
-    if limits.ban_constant_property and is_constant_property(item):
-        issues.append(
-            f"{path}:{item.lineno}: {node.name}.{item.name} — константный @property -> ClassVar"
-        )
-    return issues
-
-
-def check_shape(path: Path, node: ast.ClassDef, limits: Limits) -> list[str]:
-    issues: list[str] = []
-    has_generic = any(
+    if lim.ban_generic_classes and any(
         isinstance(b, ast.Subscript) and is_named(b.value, "Generic") for b in node.bases
-    )
-    if limits.ban_generic_classes and has_generic:
+    ):
         issues.append(f"{path}:{node.lineno}: {node.name} наследует Generic[...] — убери")
-    if limits.max_class_attrs <= 0 or is_dataclass_class(node):
-        return issues
-    count = sum(len(attr_names_of(item)) for item in node.body)
-    if count > limits.max_class_attrs:
-        issues.append(
-            f"{path}:{node.lineno}: {node.name}: {count} атрибутов > {limits.max_class_attrs}"
-        )
+    is_dc = any(
+        is_named(d.func if isinstance(d, ast.Call) else d, "dataclass")
+        for d in node.decorator_list
+    )
+    count = 0 if is_dc else sum(attr_count(item) for item in node.body)
+    if lim.max_class_attrs > 0 and count > lim.max_class_attrs:
+        issues.append(f"{path}:{node.lineno}: {node.name}: {count} атр. > {lim.max_class_attrs}")
     return issues
 
 
-def check_class_node(path: Path, node: ast.ClassDef, limits: Limits) -> list[str]:
-    issues = [
-        issue
-        for item in node.body
-        if isinstance(item, ast.FunctionDef)
-        for issue in check_method(path, node, item, limits)
-    ]
-    if limits.max_repeated_param_pair > 0:
-        issues.extend(
-            f"{path}:{node.lineno}: {node.name}: пара {pair} в {count} методах "
-            f"(> {limits.max_repeated_param_pair})"
-            for pair, count in param_pairs(node).items()
-            if count > limits.max_repeated_param_pair
-        )
-    issues.extend(check_shape(path, node, limits))
+def check_methods(path: Path, node: ast.ClassDef, lim: Limits) -> list[str]:
+    issues: list[str] = []
+    for fn in (i for i in node.body if isinstance(i, ast.FunctionDef)):
+        if lim.ban_trivial_init and is_trivial_init(fn):
+            issues.append(f"{path}:{fn.lineno}: {node.name}.__init__ — используй @dataclass")
+        if lim.ban_constant_property and is_const_prop(fn):
+            issues.append(f"{path}:{fn.lineno}: {node.name}.{fn.name} — @property -> ClassVar")
     return issues
 
 
 def check_classes(ctx: FileContext) -> list[str]:
-    return [
-        issue
-        for node in ast.walk(ctx.tree)
-        if isinstance(node, ast.ClassDef)
-        for issue in check_class_node(ctx.path, node, ctx.limits)
-    ]
+    lim, issues = ctx.limits, []
+    for node in (n for n in ast.walk(ctx.tree) if isinstance(n, ast.ClassDef)):
+        issues.extend(check_methods(ctx.path, node, lim))
+        issues.extend(check_shape(ctx.path, node, lim))
+        if lim.max_repeated_param_pair > 0:
+            issues.extend(
+                f"{ctx.path}:{node.lineno}: {node.name}: пара {p} в {c} методах"
+                for p, c in param_pairs(node).items()
+                if c > lim.max_repeated_param_pair
+            )
+    return issues

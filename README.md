@@ -6,27 +6,13 @@
 
 ## Версии
 
-### `v0.1` — базовое fail-closed ядро (`main`, реализовано)
-
-```text
-agent-quality-gate/
-├── src/
-│   ├── decision.rs            Decision { Allow, Ask, ForceAsk, Deny } и деградация по клиентам
-│   ├── lib.rs                 format_agy_json, run_fail_closed (catch_unwind), разбор payload
-│   └── main.rs                CLI hook (--client agy|claude|opencode), лимит stdin 16 MiB
-├── tests/fail_closed.rs       11 интеграционных тестов на паники, битый ввод и протоколы
-├── openspec/specs/            утверждённые спеки: decision-model, hook-cli-protocol
-├── Cargo.toml · clippy.toml   forbid(unsafe, unwrap, expect, panic!), deny.toml
-└── scripts/ · .github/        check.sh, CI (5 джобов + ci-gate), CODEOWNERS
-```
-
-### `v0.1.1` — закрытие пробелов защиты и канон-профили (эта ветка, OpenSpec + дизайн)
+### `v0.1.1` — закрытие пробелов защиты, канон-профили и шаблоны линтеров (эта ветка)
 
 Ссылки: [`harden-protected-targets`](openspec/changes/harden-protected-targets/proposal.md) · [`add-canon-and-ui-packs`](openspec/changes/add-canon-and-ui-packs/proposal.md) · [`design.md` §5](design.md#5-пять-контуров-защиты-от-обходов-defense-in-depth) · [`design.md` §8.1](design.md#81-опциональные-профили-качества-canon-strict-и-ui-design)
 
 ```text
 agent-quality-gate/
-├── + README.md                обзор, деревья версий, команды
+├── + README.md                обзор, деревья версий (новые сверху), команды
 ├── ~ design.md                §5 (justfile/check*.py/openspec/.gitignore), §8.1 (профили), §11 (roadmap)
 ├── openspec/changes/
 │   ├── + harden-protected-targets/   justfile, scripts/check*.py, tests/test_architecture*.py,
@@ -39,6 +25,20 @@ agent-quality-gate/
 └── · src/ · tests/ · Makefile · Cargo.toml · .github/   не тронуто
 
 Легенда:  + новое   ~ изменено   · не тронуто
+```
+
+### `v0.1` — базовое fail-closed ядро (`main`, реализовано)
+
+```text
+agent-quality-gate/
+├── src/
+│   ├── decision.rs            Decision { Allow, Ask, ForceAsk, Deny } и деградация по клиентам
+│   ├── lib.rs                 format_agy_json, run_fail_closed (catch_unwind), разбор payload
+│   └── main.rs                CLI hook (--client agy|claude|opencode), лимит stdin 16 MiB
+├── tests/fail_closed.rs       11 интеграционных тестов на паники, битый ввод и протоколы
+├── openspec/specs/            утверждённые спеки: decision-model, hook-cli-protocol
+├── Cargo.toml · clippy.toml   forbid(unsafe, unwrap, expect, panic!), deny.toml
+└── scripts/ · .github/        check.sh, CI (5 джобов + ci-gate), CODEOWNERS
 ```
 
 ## Команды репозитория

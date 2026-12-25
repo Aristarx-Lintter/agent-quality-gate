@@ -1,3 +1,7 @@
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["omegaconf>=2.3", "fire>=0.7"]
+# ///
 """CLI-вход проверки структуры и читаемости по config/structure.yaml."""
 
 from __future__ import annotations
@@ -5,23 +9,20 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+import fire  # type: ignore[import-untyped]
 from structure.config import Limits, load_limits
 from structure.runner import check_tree
 
-__all__ = ["Limits", "check_tree", "load_limits", "main"]
+__all__ = ["Limits", "check", "check_tree", "load_limits"]
 
 
-def main(argv: list[str]) -> int:
-    if not argv:
-        sys.stderr.write("usage: check_structure.py <path> [config/structure.yaml]\n")
-        return 2
-    target = Path(argv[0])
-    cfg = Path(argv[1]) if len(argv) > 1 else Path("config/structure.yaml")
-    issues = check_tree(target, load_limits(cfg))
+def check(target: str | Path, config: str | Path = "config/structure.yaml") -> None:
+    issues = check_tree(Path(target), load_limits(Path(config)))
     for issue in issues:
         sys.stdout.write(issue + "\n")
-    return 1 if issues else 0
+    if issues:
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":
-    raise SystemExit(main(sys.argv[1:]))
+    fire.Fire(check)

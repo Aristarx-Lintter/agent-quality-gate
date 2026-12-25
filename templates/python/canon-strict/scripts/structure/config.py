@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
 
@@ -29,7 +29,7 @@ class Limits:
     ban_generic_classes: bool = True
     allow_parents_files: tuple[str, ...] = ("config_schema.py",)
     ignore_constants: tuple[str, ...] = ("SCHEMA", "VERSION")
-    rules: tuple[str, ...] = field(default_factory=tuple)
+    rules: tuple[str, ...] = ()
 
 
 def load_limits(config_path: Path) -> Limits:
