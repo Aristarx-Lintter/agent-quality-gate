@@ -32,6 +32,10 @@ agent-quality-gate/
 │   ├── + harden-protected-targets/   justfile, scripts/check*.py, tests/test_architecture*.py,
 │   │                                 openspec/specs/**, [tool.vulture], секреты .gitignore
 │   └── + add-canon-and-ui-packs/     OpenCode-плагин, Python canon-strict, UI ui-design (v0.3)
+├── + templates/
+│   ├── + python/canon-strict/        setup.cfg, scripts/check_structure.py,
+│   │                                 tests/test_architecture_hygiene.py, justfile, pre-commit
+│   └── + ui-design/                  stylelint.config.json, ast-grep-rules.yml, REVIEW-ui.md
 └── · src/ · tests/ · Makefile · Cargo.toml · .github/   не тронуто
 
 Легенда:  + новое   ~ изменено   · не тронуто
