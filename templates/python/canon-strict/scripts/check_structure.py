@@ -1,11 +1,11 @@
-"""CLI-вход проверки структуры и читаемости по секции [structure] из setup.cfg."""
+"""CLI-вход проверки структуры и читаемости по config/structure.yaml."""
 
 from __future__ import annotations
 
 import sys
 from pathlib import Path
 
-from structure.limits import Limits, load_limits
+from structure.config import Limits, load_limits
 from structure.runner import check_tree
 
 __all__ = ["Limits", "check_tree", "load_limits", "main"]
@@ -13,10 +13,10 @@ __all__ = ["Limits", "check_tree", "load_limits", "main"]
 
 def main(argv: list[str]) -> int:
     if not argv:
-        sys.stderr.write("usage: check_structure.py <path> [setup.cfg]\n")
+        sys.stderr.write("usage: check_structure.py <path> [config/structure.yaml]\n")
         return 2
     target = Path(argv[0])
-    cfg = Path(argv[1]) if len(argv) > 1 else Path("setup.cfg")
+    cfg = Path(argv[1]) if len(argv) > 1 else Path("config/structure.yaml")
     issues = check_tree(target, load_limits(cfg))
     for issue in issues:
         sys.stdout.write(issue + "\n")

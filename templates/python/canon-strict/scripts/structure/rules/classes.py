@@ -7,13 +7,8 @@ from collections import Counter
 from itertools import combinations
 from pathlib import Path
 
-from structure.limits import Limits
-
-
-def is_named(expr: ast.expr, name: str) -> bool:
-    return (isinstance(expr, ast.Name) and expr.id == name) or (
-        isinstance(expr, ast.Attribute) and expr.attr == name
-    )
+from structure.config import Limits
+from structure.rules import FileContext, is_named
 
 
 def is_trivial_assign(stmt: ast.stmt, args: list[str]) -> bool:
@@ -72,7 +67,7 @@ def param_pairs(node: ast.ClassDef) -> Counter[tuple[str, str]]:
     return pairs
 
 
-def check_method_hygiene(
+def check_method(
     path: Path, node: ast.ClassDef, item: ast.FunctionDef, limits: Limits
 ) -> list[str]:
     issues: list[str] = []
@@ -85,14 +80,14 @@ def check_method_hygiene(
     return issues
 
 
-def check_class_shape(path: Path, node: ast.ClassDef, limits: Limits) -> list[str]:
+def check_shape(path: Path, node: ast.ClassDef, limits: Limits) -> list[str]:
     issues: list[str] = []
     has_generic = any(
         isinstance(b, ast.Subscript) and is_named(b.value, "Generic") for b in node.bases
     )
     if limits.ban_generic_classes and has_generic:
         issues.append(f"{path}:{node.lineno}: {node.name} наследует Generic[...] — убери")
-    if is_dataclass_class(node):
+    if limits.max_class_attrs <= 0 or is_dataclass_class(node):
         return issues
     count = sum(len(attr_names_of(item)) for item in node.body)
     if count > limits.max_class_attrs:
@@ -107,22 +102,23 @@ def check_class_node(path: Path, node: ast.ClassDef, limits: Limits) -> list[str
         issue
         for item in node.body
         if isinstance(item, ast.FunctionDef)
-        for issue in check_method_hygiene(path, node, item, limits)
+        for issue in check_method(path, node, item, limits)
     ]
-    issues.extend(
-        f"{path}:{node.lineno}: {node.name}: пара {pair} в {count} методах "
-        f"(> {limits.max_repeated_param_pair})"
-        for pair, count in param_pairs(node).items()
-        if count > limits.max_repeated_param_pair
-    )
-    issues.extend(check_class_shape(path, node, limits))
+    if limits.max_repeated_param_pair > 0:
+        issues.extend(
+            f"{path}:{node.lineno}: {node.name}: пара {pair} в {count} методах "
+            f"(> {limits.max_repeated_param_pair})"
+            for pair, count in param_pairs(node).items()
+            if count > limits.max_repeated_param_pair
+        )
+    issues.extend(check_shape(path, node, limits))
     return issues
 
 
-def check_classes(path: Path, tree: ast.AST, limits: Limits) -> list[str]:
+def check_classes(ctx: FileContext) -> list[str]:
     return [
         issue
-        for node in ast.walk(tree)
+        for node in ast.walk(ctx.tree)
         if isinstance(node, ast.ClassDef)
-        for issue in check_class_node(path, node, limits)
+        for issue in check_class_node(ctx.path, node, ctx.limits)
     ]

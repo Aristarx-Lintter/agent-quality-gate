@@ -1,21 +1,20 @@
-"""Обход дерева проекта и запуск всех правил [structure]."""
+"""Динамическая загрузка правил из YAML и обход дерева проекта."""
 
 from __future__ import annotations
 
 import ast
+import importlib
 from pathlib import Path
+from typing import cast
 
-from structure.limits import Limits
-from structure.rules_class import check_classes
-from structure.rules_file import (
-    check_docstrings,
-    check_duplicate_blocks,
-    check_exception_and_cast_budget,
-    check_module_constants,
-    check_path_parents,
-    count_code_and_comments,
-    count_imports,
-)
+from structure.config import Limits
+from structure.rules import FileContext, Rule
+
+
+def resolve_rule(dotted_path: str) -> Rule:
+    module_name, _, attr = dotted_path.rpartition(".")
+    target = getattr(importlib.import_module(module_name), attr)
+    return cast(Rule, target)
 
 
 def imported_names_in_file(py_file: Path) -> set[str]:
@@ -42,33 +41,13 @@ def collect_imported_names(root: Path) -> set[str]:
 
 
 def check_file(
-    path: Path, limits: Limits, imported_elsewhere: set[str] | None = None
+    path: Path, limits: Limits, rules: tuple[Rule, ...], imported: set[str] | None = None
 ) -> list[str]:
     text = path.read_text(encoding="utf-8")
     if not text.strip():
         return []
-    tree = ast.parse(text, filename=str(path))
-    sloc, comments = count_code_and_comments(text)
-    issues: list[str] = []
-    if sloc > limits.max_file_sloc:
-        issues.append(f"{path}: {sloc} SLOC > {limits.max_file_sloc}")
-    imports = count_imports(tree)
-    if imports > limits.max_file_imports:
-        issues.append(f"{path}: {imports} импортов > {limits.max_file_imports}")
-    if sloc >= 20 and comments / max(sloc + comments, 1) > limits.max_comment_ratio:
-        ratio = comments / (sloc + comments)
-        issues.append(f"{path}: доля комментариев {ratio:.0%} > {limits.max_comment_ratio:.0%}")
-    issues.extend(check_path_parents(path, tree, limits.allow_parents_files))
-    issues.extend(check_docstrings(path, tree, limits.max_docstring_lines))
-    issues.extend(check_classes(path, tree, limits))
-    issues.extend(check_exception_and_cast_budget(path, tree, limits))
-    issues.extend(check_duplicate_blocks(path, tree, limits.min_duplicate_stmts))
-    issues.extend(
-        check_module_constants(
-            path, tree, limits.ban_single_use_constants, imported_elsewhere or set()
-        )
-    )
-    return issues
+    ctx = FileContext(path, text, ast.parse(text, filename=str(path)), limits, imported or set())
+    return [issue for rule in rules for issue in rule(ctx)]
 
 
 def context_roots(root: Path) -> list[Path]:
@@ -81,38 +60,41 @@ def context_roots(root: Path) -> list[Path]:
 
 
 def check_directory(
-    directory: Path, ctx: Path, limits: Limits, imported: set[str]
+    directory: Path, ctx: Path, limits: Limits, rules: tuple[Rule, ...], imported: set[str]
 ) -> list[str]:
     issues: list[str] = []
     depth = len(directory.relative_to(ctx).parts)
-    if depth > limits.max_dir_depth:
+    if limits.max_dir_depth > 0 and depth > limits.max_dir_depth:
         issues.append(f"{directory}: глубина папок {depth} > {limits.max_dir_depth}")
     py_files = [f for f in directory.iterdir() if f.suffix == ".py" and f.name != "__init__.py"]
-    if len(py_files) > limits.max_files_per_dir:
+    if limits.max_files_per_dir > 0 and len(py_files) > limits.max_files_per_dir:
         issues.append(f"{directory}: {len(py_files)} файлов > {limits.max_files_per_dir}")
     for py_file in sorted(py_files):
-        issues.extend(check_file(py_file, limits, imported))
+        issues.extend(check_file(py_file, limits, rules, imported))
     return issues
 
 
-def check_context(ctx: Path, limits: Limits, imported: set[str]) -> list[str]:
+def check_context(
+    ctx: Path, limits: Limits, rules: tuple[Rule, ...], imported: set[str]
+) -> list[str]:
     dirs = [ctx, *(p for p in ctx.rglob("*") if p.is_dir() and p.name != "__pycache__")]
     return [
         issue
         for directory in sorted(dirs)
-        for issue in check_directory(directory, ctx, limits, imported)
+        for issue in check_directory(directory, ctx, limits, rules, imported)
     ]
 
 
 def check_tree(root: Path, limits: Limits) -> list[str]:
+    rules = tuple(resolve_rule(path) for path in limits.rules)
     imported = collect_imported_names(root)
     if root.is_file():
-        return check_file(root, limits, imported)
+        return check_file(root, limits, rules, imported)
     issues: list[str] = []
     if root.name == "src" and root.is_dir():
         top_py = [f for f in root.iterdir() if f.suffix == ".py" and f.name != "__init__.py"]
         for py_file in sorted(top_py):
-            issues.extend(check_file(py_file, limits, imported))
+            issues.extend(check_file(py_file, limits, rules, imported))
     for ctx in context_roots(root):
-        issues.extend(check_context(ctx, limits, imported))
+        issues.extend(check_context(ctx, limits, rules, imported))
     return issues

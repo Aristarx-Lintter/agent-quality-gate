@@ -1,0 +1,34 @@
+# Конфигурация структурного AST-линтера (0 или false отключает правило).
+
+max_file_sloc: 200
+max_file_imports: 15
+max_files_per_dir: 7
+max_dir_depth: 3
+max_docstring_lines: 3
+max_comment_ratio: 0.20
+max_repeated_param_pair: 2
+min_duplicate_stmts: 3
+ban_trivial_init: true
+ban_constant_property: true
+ban_single_use_constants: true
+max_class_attrs: 9
+max_except_handlers: 2
+max_try_per_file: 3
+max_casts_per_file: 2
+ban_generic_classes: true
+
+allow_parents_files:
+  - config_schema.py
+
+ignore_constants:
+  - SCHEMA
+  - VERSION
+
+rules:
+  - structure.rules.files.check_size_and_imports
+  - structure.rules.files.check_path_parents
+  - structure.rules.files.check_docstrings
+  - structure.rules.classes.check_classes
+  - structure.rules.hygiene.check_exceptions_and_casts
+  - structure.rules.hygiene.check_duplicate_blocks
+  - structure.rules.hygiene.check_module_constants

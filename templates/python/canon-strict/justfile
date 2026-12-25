@@ -3,10 +3,11 @@
 set dotenv-load := false
 
 linter:
-    uv run flake8 src tests
+    uv run flake8 src tests scripts
     uv run mypy
     PYTHONPATH=src uv run lint-imports
-    uv run python scripts/check_structure.py src setup.cfg
+    uv run python scripts/check_structure.py src config/structure.yaml
+    uv run python scripts/check_structure.py scripts config/structure.yaml
 
 test *args:
     uv run pytest -q {{args}}
