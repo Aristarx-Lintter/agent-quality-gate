@@ -1,12 +1,12 @@
 # Единый вход проверок для Python-проекта с профилем canon-strict.
-# scripts/check_structure.py несёт PEP 723 зависимости (omegaconf, fire) — uv подхватит их сам.
 
 set dotenv-load := false
 
 linter:
-    uv run flake8 src tests scripts
+    uv run ruff check src tests scripts
     uv run mypy
     PYTHONPATH=src uv run lint-imports
+    ast-grep scan --rule config/ast-grep-python.yml src
     uv run scripts/check_structure.py src config/structure.yaml
     uv run scripts/check_structure.py scripts config/structure.yaml
 

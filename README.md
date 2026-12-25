@@ -30,10 +30,12 @@ agent-quality-gate/
 │   │                                 openspec/specs/**, [tool.vulture], секреты .gitignore
 │   └── + add-canon-and-ui-packs/     OpenCode-плагин, Python canon-strict, UI ui-design (v0.3)
 ├── + templates/
-│   ├── + python/canon-strict/        setup.cfg, config/structure.yaml, scripts/{check_structure.py,structure/},
-│   │                                 tests/test_architecture_hygiene.py, justfile, pre-commit
+│   ├── + python/canon-strict/        pyproject.toml (ruff+mypy+import-linter), config/{structure,ast-grep-python}.yml,
+│   │                                 scripts/check_structure.py (1 файл ~170 стр.), tests/test_architecture_hygiene.py, justfile
 │   └── + ui-design/                  stylelint.config.json, ast-grep-rules.yml, REVIEW-ui.md
-└── · src/ · tests/ · Makefile · Cargo.toml · .github/   не тронуто
+├── ~ Makefile                        убран инлайн-bash install-local и повтор OPENSPEC_TELEMETRY=0
+├── + scripts/install-local.sh        атомарная сборка и установка бинаря (проверяется CI shell-lint)
+└── · src/ · tests/ · Cargo.toml · .github/   не тронуто
 
 Легенда:  + новое   ~ изменено   · не тронуто
 ```
